@@ -18,6 +18,7 @@ public abstract class ASTNode {
 
         @Override
         public String ringkas() {
+            if (nilai == null) return "kosong";
             if (nilai instanceof String s) return "\"" + s + "\"";
             if (nilai instanceof Boolean b) return b ? "benar" : "salah";
             return String.valueOf(nilai);
@@ -39,6 +40,25 @@ public abstract class ASTNode {
         @Override
         public String ringkas() {
             return "[" + elemen.stream().map(Expr::ringkas).collect(Collectors.joining(", ")) + "]";
+        }
+    }
+
+    public static class KamusExpr implements Expr {
+        public final List<Expr> kunciList;
+        public final List<Expr> nilaiList;
+
+        public KamusExpr(List<Expr> kunciList, List<Expr> nilaiList) {
+            this.kunciList = kunciList;
+            this.nilaiList = nilaiList;
+        }
+
+        @Override
+        public String ringkas() {
+            List<String> pasangan = new ArrayList<>();
+            for (int i = 0; i < kunciList.size(); i++) {
+                pasangan.add(kunciList.get(i).ringkas() + ": " + nilaiList.get(i).ringkas());
+            }
+            return "{" + String.join(", ", pasangan) + "}";
         }
     }
 
@@ -117,7 +137,7 @@ public abstract class ASTNode {
 
         @Override
         public void cetakPohon(String indentasi) {
-            System.out.println(indentasi + "PROGRAM_NUSA v0.4 (<nusa> ... </nusa>)");
+            System.out.println(indentasi + "PROGRAM_NUSA v1.1 (<nusa> ... </nusa>)");
             for (FungsiNode fn : daftarFungsi) {
                 fn.cetakPohon(indentasi + "  ├── ");
             }
@@ -160,20 +180,11 @@ public abstract class ASTNode {
     }
 
     public static class UbahIndeksNode extends ASTNode {
-        public final String nama;
+        public final Expr target;
         public final Expr indeks;
         public final Expr nilai;
-
-        public UbahIndeksNode(String nama, Expr indeks, Expr nilai) {
-            this.nama = nama;
-            this.indeks = indeks;
-            this.nilai = nilai;
-        }
-
-        @Override
-        public void cetakPohon(String indentasi) {
-            System.out.println(indentasi + "UBAH_INDEKS " + nama + "[" + indeks.ringkas() + "] = " + nilai.ringkas());
-        }
+        public UbahIndeksNode(Expr target, Expr indeks, Expr nilai) { this.target = target; this.indeks = indeks; this.nilai = nilai; }
+        @Override public void cetakPohon(String indentasi) { System.out.println(indentasi + "UBAH_INDEKS " + target.ringkas() + "[" + indeks.ringkas() + "] = " + nilai.ringkas()); }
     }
 
     public static class CetakNode extends ASTNode {
@@ -271,6 +282,39 @@ public abstract class ASTNode {
         @Override
         public void cetakPohon(String indentasi) {
             System.out.println(indentasi + "BALAS -> " + (nilai != null ? nilai.ringkas() : "kosong"));
+        }
+    }
+
+    public static class ImporNode extends ASTNode {
+        public final String jalurBerkas;
+
+        public ImporNode(String jalurBerkas) {
+            this.jalurBerkas = jalurBerkas;
+        }
+
+        @Override
+        public void cetakPohon(String indentasi) {
+            System.out.println(indentasi + "IMPOR \"" + jalurBerkas + "\"");
+        }
+    }
+
+    public static class CobaTangkapNode extends ASTNode {
+        public final List<ASTNode> blokCoba;
+        public final String variabelGalat;
+        public final List<ASTNode> blokTangkap;
+
+        public CobaTangkapNode(List<ASTNode> blokCoba, String variabelGalat, List<ASTNode> blokTangkap) {
+            this.blokCoba = blokCoba;
+            this.variabelGalat = variabelGalat;
+            this.blokTangkap = blokTangkap;
+        }
+
+        @Override
+        public void cetakPohon(String indentasi) {
+            System.out.println(indentasi + "COBA");
+            for (ASTNode n : blokCoba) n.cetakPohon(indentasi + "  |   +-- ");
+            System.out.println(indentasi + "  +-- TANGKAP (" + variabelGalat + ")");
+            for (ASTNode n : blokTangkap) n.cetakPohon(indentasi + "      +-- ");
         }
     }
 

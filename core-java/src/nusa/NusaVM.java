@@ -1,4 +1,7 @@
 package nusa;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Stack;
 
 import com.sun.net.httpserver.HttpServer;
 import java.io.BufferedReader;
@@ -59,15 +62,37 @@ public class NusaVM {
         }
     }
 
+    private static class PenanganGalat {
+        final int alamatTangkap;
+        final int kedalamanStack;
+        final int kedalamanBingkai;
+        final int tingkatPanggilan;
+        final boolean dalamBenteng;
+
+        PenanganGalat(int alamatTangkap, int kedalamanStack, int kedalamanBingkai, int tingkatPanggilan, boolean dalamBenteng) {
+            this.alamatTangkap = alamatTangkap;
+            this.kedalamanStack = kedalamanStack;
+            this.kedalamanBingkai = kedalamanBingkai;
+            this.tingkatPanggilan = tingkatPanggilan;
+            this.dalamBenteng = dalamBenteng;
+        }
+    }
+
+    private final Deque<PenanganGalat> tumpukanTangkap = new ArrayDeque<>();
+    private int kedalamanPanggilan = 0;
     private final BingkaiMemori memoriGlobal = new BingkaiMemori();
     private final Deque<BingkaiMemori> tumpukanBingkai = new ArrayDeque<>();
-    private final Deque<Object> stackNilai = new ArrayDeque<>();
+    private final Stack<Object> stackNilai = new Stack<>();
     private final Map<String, DefinisiFungsi> tabelFungsi = new HashMap<>();
     private final Map<String, MemoriBenteng> brankasBenteng = new HashMap<>();
     private final Map<String, RuteHttp> daftarRuteHttp = new LinkedHashMap<>();
     private boolean dalamZonaBenteng = false;
 
     public void eksekusiFileNusx(String fileNusx) throws Exception {
+        eksekusiFileNusx(fileNusx, false);
+    }
+
+    public void eksekusiFileNusx(String fileNusx, boolean modeRepl) throws Exception {
         byte[] seluruhByte = Files.readAllBytes(Path.of(fileNusx));
         DataInputStream in = new DataInputStream(new ByteArrayInputStream(seluruhByte));
 
@@ -117,22 +142,48 @@ public class NusaVM {
         in.readFully(payloadTerenkripsi);
         byte[] payloadAsli = Compiler.prosesSandi(payloadTerenkripsi, kunciSesi);
 
-        System.out.println("[NUSA-VM v0.4 | Format ." + versiFormat + "] Memuat biner terenkripsi '" + fileNusx + "'...");
+        if (!modeRepl) {
+            System.out.println("[NUSA-VM v1.1 | Format ." + versiFormat + "] Memuat biner terenkripsi '" + fileNusx + "'...");
+        }
+        tumpukanTangkap.clear();
+        kedalamanPanggilan = 0;
+        tumpukanBingkai.clear();
         tumpukanBingkai.push(memoriGlobal);
+        stackNilai.clear();
+        dalamZonaBenteng = false;
         jalankanBytecode(payloadAsli, kamusOpcode);
     }
 
     private void jalankanBytecode(byte[] kode, Map<Byte, OpCode> kamusOpcode) throws Exception {
         int ip = 0;
+        int tingkatIni = ++kedalamanPanggilan;
 
-        while (ip < kode.length) {
-            byte kodeMentah = kode[ip++];
-            OpCode instruksi = kamusOpcode.get(kodeMentah);
-            if (instruksi == null) {
-                throw new RuntimeException("Pelanggaran Integritas VM: Opcode ilegal terdeteksi!");
-            }
+        try {
+            while (ip < kode.length) {
+                try {
+                    byte kodeMentah = kode[ip++];
+                    OpCode instruksi = kamusOpcode.get(kodeMentah);
+                    if (instruksi == null) {
+                        throw new RuntimeException("Pelanggaran Integritas VM: Opcode ilegal terdeteksi!");
+                    }
 
-            switch (instruksi) {
+                    switch (instruksi) {
+                        case PASANG_TANGKAP -> {
+                            int alamatTangkap = bacaInt(kode, ip);
+                            ip += 4;
+                            tumpukanTangkap.push(new PenanganGalat(
+                                alamatTangkap,
+                                stackNilai.size(),
+                                tumpukanBingkai.size(),
+                                tingkatIni,
+                                dalamZonaBenteng
+                            ));
+                        }
+                        case LEPAS_TANGKAP -> {
+                            if (!tumpukanTangkap.isEmpty() && tumpukanTangkap.peek().tingkatPanggilan == tingkatIni) {
+                                tumpukanTangkap.pop();
+                            }
+                        }
                 case MUAT_KONSTANTA -> {
                     int tipe = kode[ip++] & 0xFF;
                     if (tipe == 1) {
@@ -146,7 +197,7 @@ public class NusaVM {
                     } else if (tipe == 3) {
                         stackNilai.push((kode[ip++] & 0xFF) == 1);
                     } else {
-                        stackNilai.push("");
+                        stackNilai.push(null);
                     }
                 }
                 case MUAT_VAR -> {
@@ -192,24 +243,45 @@ public class NusaVM {
                     }
                     stackNilai.push(new ArrayList<>(Arrays.asList(elemen)));
                 }
+                case BUAT_KAMUS -> {
+                    int jumlah = bacaInt(kode, ip);
+                    ip += 4;
+                    String[] kunciArr = new String[jumlah];
+                    Object[] nilaiArr = new Object[jumlah];
+                    for (int i = jumlah - 1; i >= 0; i--) {
+                        nilaiArr[i] = stackNilai.pop();
+                        kunciArr[i] = formatTeks(stackNilai.pop());
+                    }
+                    Map<String, Object> kamus = new LinkedHashMap<>();
+                    for (int i = 0; i < jumlah; i++) kamus.put(kunciArr[i], nilaiArr[i]);
+                    stackNilai.push(kamus);
+                }
                 case AKSES_INDEKS -> {
                     Object idxObj = stackNilai.pop();
                     Object targetObj = stackNilai.pop();
-                    List<Object> daftar = keDaftar(targetObj, "akses indeks");
-                    int idx = (int) keAngka(idxObj, "indeks");
-                    if (idx < 0 || idx >= daftar.size()) {
-                        throw new RuntimeException("Error Nusa-VM: Indeks " + idx + " di luar batas daftar (ukuran: " + daftar.size() + ")");
+                    if (targetObj instanceof Map<?, ?> map) {
+                        stackNilai.push(map.get(formatTeks(idxObj)));
+                    } else {
+                        List<Object> daftar = keDaftar(targetObj, "akses indeks");
+                        int idx = (int) keAngka(idxObj, "indeks");
+                        if (idx < 0 || idx >= daftar.size()) throw new RuntimeException("Error Nusa-VM: Indeks " + idx + " di luar batas daftar (ukuran: " + daftar.size() + ")");
+                        stackNilai.push(daftar.get(idx));
                     }
-                    stackNilai.push(daftar.get(idx));
                 }
                 case UBAH_INDEKS -> {
-                    int len = bacaInt(kode, ip);
-                    ip += 4;
-                    String nama = new String(kode, ip, len, StandardCharsets.UTF_8);
-                    ip += len;
                     Object nilaiBaru = stackNilai.pop();
                     Object idxObj = stackNilai.pop();
-                    perbaruiElemenDaftar(nama, (int) keAngka(idxObj, "indeks"), nilaiBaru);
+                    Object targetObj = stackNilai.pop();
+                    if (targetObj instanceof Map<?, ?> map) {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> kamus = (Map<String, Object>) map;
+                        kamus.put(formatTeks(idxObj), nilaiBaru);
+                    } else {
+                        List<Object> daftar = keDaftar(targetObj, "ubah indeks");
+                        int idx = (int) keAngka(idxObj, "indeks");
+                        if (idx < 0 || idx >= daftar.size()) throw new RuntimeException("Error Nusa-VM: Indeks " + idx + " di luar batas daftar!");
+                        daftar.set(idx, nilaiBaru);
+                    }
                 }
                 case OPERASI -> {
                     int len = bacaInt(kode, ip);
@@ -347,10 +419,35 @@ public class NusaVM {
                     dalamZonaBenteng = false;
                     System.out.println("[BENTENG] Isolasi memori ditutup dengan aman.");
                 }
-                case SELESAI -> {
-                    return;
+                                        case SELESAI -> {
+                            return;
+                        }
+                    }
+                } catch (Exception e) {
+                    if (!tumpukanTangkap.isEmpty() && tumpukanTangkap.peek().tingkatPanggilan == tingkatIni) {
+                        PenanganGalat penangan = tumpukanTangkap.pop();
+                        while (stackNilai.size() > penangan.kedalamanStack) {
+                            stackNilai.pop();
+                        }
+                        while (tumpukanBingkai.size() > penangan.kedalamanBingkai) {
+                            tumpukanBingkai.pop();
+                        }
+                        dalamZonaBenteng = penangan.dalamBenteng;
+                        String pesan = (e.getMessage() != null && !e.getMessage().isEmpty())
+                                ? e.getMessage()
+                                : e.getClass().getSimpleName();
+                        stackNilai.push(pesan);
+                        ip = penangan.alamatTangkap;
+                    } else {
+                        throw e;
+                    }
                 }
             }
+        } finally {
+            while (!tumpukanTangkap.isEmpty() && tumpukanTangkap.peek().tingkatPanggilan >= tingkatIni) {
+                tumpukanTangkap.pop();
+            }
+            kedalamanPanggilan--;
         }
     }
 
@@ -358,7 +455,7 @@ public class NusaVM {
     private boolean adalahFungsiBawaan(String nama) {
         return switch (nama) {
             case "_alir_cetak", "panjang", "tambah", "hapus", "gabung_teks",
-                 "saring", "petakan", "urutkan", "balikkan",
+                 "saring", "petakan", "urutkan", "balikkan", "kunci_kamus", "nilai_kamus", "punya_kunci", "hapus_kunci", "jadi_json", "urai_json",
                  "info_os", "waktu_sekarang", "baca_berkas", "tulis_berkas", "cek_berkas",
                  "jalankan_perintah", "cek_port", "sandi_sha256", "sandi_sha512",
                  "acak_token", "server_rute", "server_mulai" -> true;
@@ -377,8 +474,36 @@ public class NusaVM {
             case "panjang" -> {
                 wajibArgumen(nama, args, 1);
                 if (args[0] instanceof List<?> list) yield (double) list.size();
+                if (args[0] instanceof Map<?, ?> map) yield (double) map.size();
                 if (args[0] instanceof String s) yield (double) s.length();
-                throw new RuntimeException("Error Nusa-VM: Fungsi 'panjang' hanya berlaku untuk daftar atau teks!");
+                throw new RuntimeException("Error Nusa-VM: Fungsi 'panjang' hanya berlaku untuk daftar, kamus, atau teks!");
+            }
+            case "kunci_kamus" -> {
+                wajibArgumen(nama, args, 1);
+                yield new ArrayList<Object>(keKamus(args[0], nama).keySet());
+            }
+            case "nilai_kamus" -> {
+                wajibArgumen(nama, args, 1);
+                yield new ArrayList<Object>(keKamus(args[0], nama).values());
+            }
+            case "punya_kunci" -> {
+                wajibArgumen(nama, args, 2);
+                yield keKamus(args[0], nama).containsKey(formatTeks(args[1]));
+            }
+            case "hapus_kunci" -> {
+                wajibArgumen(nama, args, 2);
+                Map<String, Object> kamus = keKamus(args[0], nama);
+                kamus.remove(formatTeks(args[1]));
+                yield kamus;
+            }
+            case "jadi_json" -> {
+                wajibArgumen(nama, args, 1);
+                yield serialisasiJson(args[0]);
+            }
+            case "urai_json" -> {
+                wajibArgumen(nama, args, 1);
+                if (!(args[0] instanceof String teksJson)) throw new RuntimeException("Error Nusa-JSON: Fungsi 'urai_json' membutuhkan teks JSON!");
+                yield new PenguraiJson(teksJson).urai();
             }
             case "tambah" -> {
                 wajibArgumen(nama, args, 2);
@@ -670,27 +795,139 @@ public class NusaVM {
         throw new RuntimeException("Error Nusa-VM: Operator/fungsi '" + op + "' membutuhkan angka, bukan '" + formatTeks(obj) + "'");
     }
 
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> keKamus(Object obj, String konteks) {
+        if (obj instanceof Map<?, ?> map) return (Map<String, Object>) map;
+        throw new RuntimeException("Error Nusa-VM: Operasi '" + konteks + "' hanya berlaku untuk kamus, bukan '" + formatTeks(obj) + "'");
+    }
+
     private boolean keBoolean(Object obj) {
         if (obj instanceof Boolean b) return b;
         if (obj instanceof Double d) return d != 0;
         if (obj instanceof String s) return !s.isEmpty();
         if (obj instanceof List<?> l) return !l.isEmpty();
+        if (obj instanceof Map<?, ?> m) return !m.isEmpty();
         return false;
     }
 
     private String formatTeks(Object obj) {
-        if (obj == null) return "";
+        if (obj == null) return "kosong";
         if (obj instanceof Boolean b) return b ? "benar" : "salah";
-        if (obj instanceof List<?> list) {
-            return "[" + list.stream().map(this::formatTeks).collect(Collectors.joining(", ")) + "]";
+        if (obj instanceof List<?> list) return "[" + list.stream().map(this::formatTeks).collect(Collectors.joining(", ")) + "]";
+        if (obj instanceof Map<?, ?> map) {
+            List<String> entri = new ArrayList<>();
+            for (Map.Entry<?, ?> e : map.entrySet()) {
+                Object val = e.getValue();
+                entri.add("\"" + e.getKey() + "\": " + ((val instanceof String s) ? "\"" + s + "\"" : formatTeks(val)));
+            }
+            return "{" + String.join(", ", entri) + "}";
         }
         if (obj instanceof Double d) {
-            if (d == Math.floor(d) && !Double.isInfinite(d)) {
-                return String.valueOf(d.longValue());
-            }
+            if (d == Math.floor(d) && !Double.isInfinite(d)) return String.valueOf(d.longValue());
             return String.valueOf(d);
         }
         return String.valueOf(obj);
+    }
+
+    private String serialisasiJson(Object obj) {
+        if (obj == null) return "null";
+        if (obj instanceof Boolean b) return b ? "true" : "false";
+        if (obj instanceof Double d) return (d == Math.floor(d) && !Double.isInfinite(d)) ? String.valueOf(d.longValue()) : String.valueOf(d);
+        if (obj instanceof String s) return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t") + "\"";
+        if (obj instanceof List<?> list) return "[" + list.stream().map(this::serialisasiJson).collect(Collectors.joining(", ")) + "]";
+        if (obj instanceof Map<?, ?> map) {
+            List<String> entri = new ArrayList<>();
+            for (Map.Entry<?, ?> e : map.entrySet()) entri.add(serialisasiJson(String.valueOf(e.getKey())) + ": " + serialisasiJson(e.getValue()));
+            return "{" + String.join(", ", entri) + "}";
+        }
+        return serialisasiJson(String.valueOf(obj));
+    }
+
+    private static class PenguraiJson {
+        private final String src;
+        private int pos = 0;
+        PenguraiJson(String src) { this.src = src; }
+        Object urai() {
+            lewatiSpasi();
+            Object hasil = bacaNilai();
+            lewatiSpasi();
+            if (pos < src.length()) throw new RuntimeException("Error Nusa-JSON: Karakter sisa tidak valid di posisi " + pos);
+            return hasil;
+        }
+        private Object bacaNilai() {
+            lewatiSpasi();
+            if (pos >= src.length()) throw new RuntimeException("Error Nusa-JSON: Akhir teks JSON tidak terduga");
+            char c = src.charAt(pos);
+            if (c == '{') return bacaObjek();
+            if (c == '[') return bacaArray();
+            if (c == '"') return bacaString();
+            if (c == 't' && src.startsWith("true", pos)) { pos += 4; return true; }
+            if (c == 'f' && src.startsWith("false", pos)) { pos += 5; return false; }
+            if (c == 'n' && src.startsWith("null", pos)) { pos += 4; return null; }
+            if (c == '-' || Character.isDigit(c)) return bacaAngka();
+            throw new RuntimeException("Error Nusa-JSON: Token tidak valid '" + c + "'");
+        }
+        private Map<String, Object> bacaObjek() {
+            pos++;
+            Map<String, Object> map = new LinkedHashMap<>();
+            lewatiSpasi();
+            if (pos < src.length() && src.charAt(pos) == '}') { pos++; return map; }
+            while (true) {
+                lewatiSpasi();
+                if (pos >= src.length() || src.charAt(pos) != '"') throw new RuntimeException("Error Nusa-JSON: Diharapkan kunci string");
+                String kunci = bacaString();
+                lewatiSpasi();
+                if (pos >= src.length() || src.charAt(pos) != ':') throw new RuntimeException("Error Nusa-JSON: Diharapkan ':'");
+                pos++;
+                map.put(kunci, bacaNilai());
+                lewatiSpasi();
+                if (pos < src.length() && src.charAt(pos) == ',') pos++;
+                else if (pos < src.length() && src.charAt(pos) == '}') { pos++; break; }
+                else throw new RuntimeException("Error Nusa-JSON: Diharapkan ',' atau '}'");
+            }
+            return map;
+        }
+        private List<Object> bacaArray() {
+            pos++;
+            List<Object> list = new ArrayList<>();
+            lewatiSpasi();
+            if (pos < src.length() && src.charAt(pos) == ']') { pos++; return list; }
+            while (true) {
+                list.add(bacaNilai());
+                lewatiSpasi();
+                if (pos < src.length() && src.charAt(pos) == ',') pos++;
+                else if (pos < src.length() && src.charAt(pos) == ']') { pos++; break; }
+                else throw new RuntimeException("Error Nusa-JSON: Diharapkan ',' atau ']'");
+            }
+            return list;
+        }
+        private String bacaString() {
+            pos++;
+            StringBuilder sb = new StringBuilder();
+            while (pos < src.length()) {
+                char c = src.charAt(pos++);
+                if (c == '"') return sb.toString();
+                if (c == '\\' && pos < src.length()) {
+                    char esc = src.charAt(pos++);
+                    switch (esc) {
+                        case '"' -> sb.append('"'); case '\\' -> sb.append('\\'); case '/' -> sb.append('/');
+                        case 'b' -> sb.append('\b'); case 'f' -> sb.append('\f'); case 'n' -> sb.append('\n');
+                        case 'r' -> sb.append('\r'); case 't' -> sb.append('\t'); default -> sb.append(esc);
+                    }
+                } else sb.append(c);
+            }
+            throw new RuntimeException("Error Nusa-JSON: String JSON belum ditutup");
+        }
+        private Double bacaAngka() {
+            int awal = pos;
+            if (src.charAt(pos) == '-') pos++;
+            while (pos < src.length() && Character.isDigit(src.charAt(pos))) pos++;
+            if (pos < src.length() && src.charAt(pos) == '.') { pos++; while (pos < src.length() && Character.isDigit(src.charAt(pos))) pos++; }
+            return Double.parseDouble(src.substring(awal, pos));
+        }
+        private void lewatiSpasi() {
+            while (pos < src.length() && (src.charAt(pos) == ' ' || src.charAt(pos) == '\t' || src.charAt(pos) == '\n' || src.charAt(pos) == '\r')) pos++;
+        }
     }
 
     private int bacaInt(byte[] buf, int pos) {

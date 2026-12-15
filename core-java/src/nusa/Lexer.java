@@ -127,8 +127,12 @@ public class Lexer {
                     case "kali" -> TokenType.KALI_KATA;
                     case "benar" -> TokenType.BENAR;
                     case "salah" -> TokenType.SALAH;
+                    case "kosong" -> TokenType.KOSONG;
                     case "dan" -> TokenType.DAN;
                     case "atau" -> TokenType.ATAU;
+                    case "coba" -> TokenType.COBA;
+                    case "tangkap" -> TokenType.TANGKAP;
+                    case "impor" -> TokenType.IMPOR;
                     default -> TokenType.IDENTITAS;
                 };
                 daftarToken.add(new Token(jenis, kata, baris));
@@ -141,6 +145,7 @@ public class Lexer {
                     case '[' -> TokenType.KURUNG_SIKU_BUKA;
                     case ']' -> TokenType.KURUNG_SIKU_TUTUP;
                     case ':' -> TokenType.TITIK_DUA;
+                    case '.' -> TokenType.TITIK;
                     case '=' -> TokenType.SAMA_DENGAN;
                     case ',' -> TokenType.KOMA;
                     case '+' -> TokenType.TAMBAH;

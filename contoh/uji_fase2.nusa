@@ -1,0 +1,17 @@
+<nusa>
+impor "modul_alat.nusa"
+
+cetak "1. Menguji fungsi dari modul impor:"
+tetap akhir = hitung_diskon(100000, 20)
+cetak "Harga setelah diskon 20%: " + akhir
+
+cetak "2. Menguji coba / tangkap saat error terjadi:"
+coba {
+    tetap gagal = hitung_diskon(100000, 150)
+    cetak gagal
+} tangkap (galat) {
+    cetak "Error tertangkap dengan rapi -> " + galat
+}
+
+cetak "3. Program tetap berjalan normal setelah tangkap!"
+</nusa>

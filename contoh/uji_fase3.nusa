@@ -1,0 +1,11 @@
+<nusa>
+ubah profil = { "nama": "Farrel", "proyek": "NusaLang", "versi": 1.1, "aktif": benar, "alamat": { "kota": "Medan" } }
+cetak "1. Nama: " + profil.nama + " | Kota: " + profil.alamat.kota
+profil.peran = "Creator"
+profil["alamat"]["negara"] = "Indonesia"
+cetak "2. Kunci: " + kunci_kamus(profil)
+tetap teks_json = jadi_json(profil)
+cetak "3. JSON: " + teks_json
+tetap objek_baru = urai_json(teks_json)
+cetak "4. Urai JSON (peran): " + objek_baru.peran
+</nusa>

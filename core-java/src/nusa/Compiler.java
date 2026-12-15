@@ -74,7 +74,76 @@ public class Compiler {
         }
     }
 
+    public static ASTNode.ProgramNode selesaikanImpor(ASTNode.ProgramNode program, Path fileSumber) throws Exception {
+        Set<Path> sudahDiimpor = new LinkedHashSet<>();
+        Path dirDasar = Path.of(".").toAbsolutePath().normalize();
+        if (fileSumber != null) {
+            Path kanonikUtama = fileSumber.toAbsolutePath().normalize();
+            sudahDiimpor.add(kanonikUtama);
+            if (kanonikUtama.getParent() != null) {
+                dirDasar = kanonikUtama.getParent();
+            }
+        }
+        return gabungModulRekursif(program, dirDasar, sudahDiimpor);
+    }
+
+    private static ASTNode.ProgramNode gabungModulRekursif(
+            ASTNode.ProgramNode program,
+            Path dirDasar,
+            Set<Path> sudahDiimpor
+    ) throws Exception {
+        ASTNode.ProgramNode hasil = new ASTNode.ProgramNode();
+        Set<String> namaFungsiTerdaftar = new HashSet<>();
+
+        for (ASTNode stmt : program.daftarPernyataan) {
+            if (stmt instanceof ASTNode.ImporNode imp) {
+                Path kandidat = dirDasar.resolve(imp.jalurBerkas);
+                if (!Files.exists(kandidat)) {
+                    kandidat = Path.of(imp.jalurBerkas);
+                }
+                if (!Files.exists(kandidat)) {
+                    throw new RuntimeException("Error Impor Nusa: Berkas modul '" + imp.jalurBerkas + "' tidak ditemukan!");
+                }
+
+                Path kanonik = kandidat.toAbsolutePath().normalize();
+                if (sudahDiimpor.contains(kanonik)) {
+                    continue;
+                }
+                sudahDiimpor.add(kanonik);
+
+                String kodeModul = Files.readString(kanonik);
+                List<Token> tokensModul = new Lexer(kodeModul).pindaiToken();
+                ASTNode.ProgramNode astModul = new Parser(tokensModul).uraiProgram();
+                Path subDir = (kanonik.getParent() != null) ? kanonik.getParent() : dirDasar;
+                ASTNode.ProgramNode modulTerselesaikan = gabungModulRekursif(astModul, subDir, sudahDiimpor);
+
+                for (ASTNode.FungsiNode fnModul : modulTerselesaikan.daftarFungsi) {
+                    if (namaFungsiTerdaftar.add(fnModul.nama)) {
+                        hasil.daftarFungsi.add(fnModul);
+                    }
+                }
+                hasil.daftarPernyataan.addAll(modulTerselesaikan.daftarPernyataan);
+            } else {
+                hasil.daftarPernyataan.add(stmt);
+            }
+        }
+
+        for (ASTNode.FungsiNode fnUtama : program.daftarFungsi) {
+            if (namaFungsiTerdaftar.add(fnUtama.nama)) {
+                hasil.daftarFungsi.add(fnUtama);
+            }
+        }
+
+        return hasil;
+    }
+
     public void rakitKeNusx(ASTNode.ProgramNode program, String fileTujuan) throws Exception {
+        rakitKeNusx(program, fileTujuan, null);
+    }
+
+    public void rakitKeNusx(ASTNode.ProgramNode program, String fileTujuan, Path fileSumber) throws Exception {
+        ASTNode.ProgramNode programUtuh = selesaikanImpor(program, fileSumber);
+
         SecureRandom acak = new SecureRandom();
         byte[] kunciSesi = new byte[16];
         acak.nextBytes(kunciSesi);
@@ -100,9 +169,9 @@ public class Compiler {
 
         ByteArrayOutputStream baosFungsi = new ByteArrayOutputStream();
         DataOutputStream dosFungsi = new DataOutputStream(baosFungsi);
-        dosFungsi.writeInt(program.daftarFungsi.size());
+        dosFungsi.writeInt(programUtuh.daftarFungsi.size());
 
-        for (ASTNode.FungsiNode fn : program.daftarFungsi) {
+        for (ASTNode.FungsiNode fn : programUtuh.daftarFungsi) {
             dosFungsi.writeUTF(fn.nama);
             dosFungsi.writeInt(fn.parameter.size());
             for (String p : fn.parameter) dosFungsi.writeUTF(p);
@@ -122,7 +191,7 @@ public class Compiler {
         byte[] fungsiTerenkripsi = prosesSandi(baosFungsi.toByteArray(), kunciSesi);
 
         PenulisBytecode pbUtama = new PenulisBytecode(petaOpcodeAcak);
-        for (ASTNode node : program.daftarPernyataan) {
+        for (ASTNode node : programUtuh.daftarPernyataan) {
             kompilasiNode(node, pbUtama);
         }
         pbUtama.tulisOp(OpCode.SELESAI);
@@ -132,7 +201,7 @@ public class Compiler {
         DataOutputStream out = new DataOutputStream(fileAkhir);
 
         out.writeBytes("NUSX");
-        out.writeByte(4); // Format v0.4
+        out.writeByte(5); // Format v1.1
         out.write(kunciSesi);
         out.writeInt(tabelTerenkripsi.length);
         out.write(tabelTerenkripsi);
@@ -145,7 +214,9 @@ public class Compiler {
     }
 
     private void kompilasiNode(ASTNode node, PenulisBytecode out) {
-        if (node instanceof ASTNode.DeklarasiNode dek) {
+        if (node instanceof ASTNode.ImporNode) {
+            // Sudah diselesaikan pada tahap selesaikanImpor()
+        } else if (node instanceof ASTNode.DeklarasiNode dek) {
             kompilasiEkspresi(dek.nilai, out);
             out.tulisOp(dek.sifat.equals("tetap") ? OpCode.SIMPAN_TETAP : OpCode.SIMPAN_UBAH);
             out.tulisUTF(dek.nama);
@@ -153,14 +224,25 @@ public class Compiler {
             kompilasiEkspresi(ubah.nilai, out);
             out.tulisOp(OpCode.UBAH_NILAI);
             out.tulisUTF(ubah.nama);
-        } else if (node instanceof ASTNode.UbahIndeksNode ubahIdx) {
-            kompilasiEkspresi(ubahIdx.indeks, out);
-            kompilasiEkspresi(ubahIdx.nilai, out);
-            out.tulisOp(OpCode.UBAH_INDEKS);
-            out.tulisUTF(ubahIdx.nama);
+        } else if (node instanceof ASTNode.UbahIndeksNode ubahIdx) { kompilasiEkspresi(ubahIdx.target, out); kompilasiEkspresi(ubahIdx.indeks, out); kompilasiEkspresi(ubahIdx.nilai, out); out.tulisOp(OpCode.UBAH_INDEKS);
         } else if (node instanceof ASTNode.CetakNode cetak) {
             kompilasiEkspresi(cetak.ekspresi, out);
             out.tulisOp(OpCode.CETAK);
+        } else if (node instanceof ASTNode.CobaTangkapNode ct) {
+            int posPasang = out.tulisLompat(OpCode.PASANG_TANGKAP);
+            for (ASTNode stmt : ct.blokCoba) {
+                kompilasiNode(stmt, out);
+            }
+            out.tulisOp(OpCode.LEPAS_TANGKAP);
+            int posLompatSelesai = out.tulisLompat(OpCode.LOMPAT);
+
+            out.tambalLompat(posPasang);
+            out.tulisOp(OpCode.SIMPAN_UBAH);
+            out.tulisUTF(ct.variabelGalat);
+            for (ASTNode stmt : ct.blokTangkap) {
+                kompilasiNode(stmt, out);
+            }
+            out.tambalLompat(posLompatSelesai);
         } else if (node instanceof ASTNode.JikaNode jika) {
             kompilasiEkspresi(jika.kondisi, out);
             int lompatJikaSalah = out.tulisLompat(OpCode.LOMPAT_JIKA_SALAH);
@@ -272,8 +354,7 @@ public class Compiler {
             for (ASTNode.Expr el : daftar.elemen) {
                 kompilasiEkspresi(el, out);
             }
-            out.tulisOp(OpCode.BUAT_DAFTAR);
-            out.tulisInt(daftar.elemen.size());
+            out.tulisOp(OpCode.BUAT_DAFTAR); out.tulisInt(daftar.elemen.size()); } else if (expr instanceof ASTNode.KamusExpr kamus) { for (int i = 0; i < kamus.kunciList.size(); i++) { kompilasiEkspresi(kamus.kunciList.get(i), out); kompilasiEkspresi(kamus.nilaiList.get(i), out); } out.tulisOp(OpCode.BUAT_KAMUS); out.tulisInt(kamus.kunciList.size());
         } else if (expr instanceof ASTNode.AksesIndeksExpr akses) {
             kompilasiEkspresi(akses.target, out);
             kompilasiEkspresi(akses.indeks, out);

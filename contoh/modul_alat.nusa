@@ -1,0 +1,9 @@
+<nusa>
+fungsi hitung_diskon(harga, persen) {
+    jika (persen < 0 atau persen > 100) {
+        // Sengaja picu error jika persen tidak valid
+        tetap salah_indeks = [1][5]
+    }
+    balas harga - (harga * persen / 100)
+}
+</nusa>

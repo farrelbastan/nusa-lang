@@ -1,0 +1,7 @@
+<nusa>
+tetap bahasa = "Nusa"
+ubah nilai = [70, 85, 92, 60, 95]
+
+cetak "Selamat datang di " + bahasa + " v1.0.0!"
+nilai => saring(">=", 80) => urutkan() => cetak
+</nusa>

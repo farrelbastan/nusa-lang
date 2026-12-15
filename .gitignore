@@ -1,0 +1,8 @@
+core-java/bin/
+build-jar/
+dist/
+rilis/
+*.class
+*.log
+.DS_Store
+Thumbs.db

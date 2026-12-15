@@ -1,0 +1,38 @@
+<nusa>
+// Program Keamanan Jaringan & Backend API Nusa v0.3
+
+cetak "=== 1. INSPEKSI SISTEM OPERASI ==="
+tetap sistem = info_os()
+tetap waktu  = waktu_sekarang()
+cetak "OS Terdeteksi : " + sistem
+cetak "Waktu Audit   : " + waktu
+
+cetak "\n=== 2. AUDIT PORT & KRIPTOGRAFI ==="
+tetap target_host = "127.0.0.1"
+ubah port = 79
+
+ulang 3 kali {
+    tetap terbuka = cek_port(target_host, port)
+    jika (terbuka == benar) {
+        cetak "[TERBUKA]  " + target_host + ":" + port
+    } lainnya {
+        cetak "[TERTUTUP] " + target_host + ":" + port
+    }
+    port = port + 1
+}
+
+tetap sidik_jari = sandi_sha256("gerbang-nusa-2026")
+tetap token_api  = acak_token(16)
+cetak "SHA-256 : " + sidik_jari
+cetak "Token   : " + token_api
+
+// Simpan laporan audit otomatis ke berkas OS
+tetap isi_laporan = "Audit Nusa (" + waktu + ") | OS: " + sistem + " | Token: " + token_api
+tulis_berkas("laporan_audit.txt", isi_laporan)
+cetak "Laporan tersimpan: " + baca_berkas("laporan_audit.txt")
+
+cetak "\n=== 3. MENYALAKAN BACKEND API SERVER ==="
+server_rute("/", "application/json", "{\"sistem\":\"Nusa OS & Cyber\",\"status\":\"online\"}")
+server_rute("/api/token", "application/json", "{\"token\":\"" + token_api + "\",\"hash\":\"" + sidik_jari + "\"}")
+server_mulai(8080)
+</nusa>

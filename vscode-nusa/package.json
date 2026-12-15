@@ -1,0 +1,23 @@
+{
+  "name": "nusa-lang",
+  "displayName": "Nusa Programming Language",
+  "description": "Pewarnaan sintaks dan dukungan bahasa pemrograman Nusa (.nusa)",
+  "version": "1.0.0",
+  "publisher": "farrelginting",
+  "license": "MIT",
+  "engines": { "vscode": "^1.75.0" },
+  "categories": ["Programming Languages"],
+  "contributes": {
+    "languages": [{
+      "id": "nusa",
+      "aliases": ["Nusa", "nusa"],
+      "extensions": [".nusa"],
+      "configuration": "./language-configuration.json"
+    }],
+    "grammars": [{
+      "language": "nusa",
+      "scopeName": "source.nusa",
+      "path": "./syntaxes/nusa.tmLanguage.json"
+    }]
+  }
+}

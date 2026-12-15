@@ -1,0 +1,41 @@
+<nusa>
+// Uji Fitur Bahasa Nusa v0.2
+
+fungsi hitung_diskon(harga, member) {
+    jika (member == benar dan harga >= 100000) {
+        balas harga - 20000
+    } lainnya {
+        balas harga
+    }
+}
+
+tetap nama = "Farrel"
+tetap total_bayar = hitung_diskon(150000, benar)
+cetak "Halo " + nama + ", total bayar: Rp" + total_bayar
+
+// 1. Perulangan gaya ringkas (ulang N kali)
+cetak "--- Hitung Mundur Peluncuran ---"
+ubah hitung = 3
+ulang 3 kali {
+    cetak "Hitungan ke-" + hitung
+    hitung = hitung - 1
+}
+
+// 2. Perulangan bersyarat (ulang selama kondisi benar)
+ubah angka = 1
+ulang (angka <= 4) {
+    jika (angka % 2 == 0) {
+        cetak angka + " adalah bilangan GENAP"
+    } lainnya {
+        cetak angka + " adalah bilangan GANJIL"
+    }
+    angka = angka + 1
+}
+
+// 3. Blok Keamanan @benteng tetap terjaga
+@benteng(mode: #ACAK_OPCODE) {
+    kunci_sesi :: bangkit_acak(256)
+    token_akhir ~> kunci_utama ~> gabung(kunci_sesi)
+    !~ kunci_sesi
+}
+</nusa>

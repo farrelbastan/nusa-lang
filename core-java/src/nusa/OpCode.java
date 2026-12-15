@@ -1,0 +1,25 @@
+package nusa;
+
+public enum OpCode {
+    MUAT_KONSTANTA,
+    MUAT_VAR,
+    SIMPAN_TETAP,
+    SIMPAN_UBAH,
+    UBAH_NILAI,
+    BUAT_DAFTAR,
+    AKSES_INDEKS,
+    UBAH_INDEKS,
+    OPERASI,
+    LOMPAT,
+    LOMPAT_JIKA_SALAH,
+    PANGGIL_FUNGSI,
+    BALAS,
+    BUANG_PUNCAK,
+    CETAK,
+    MASUK_BENTENG,
+    IKAT_SEKALI,
+    ALIR_SANDI,
+    MUSNAH_RAM,
+    KELUAR_BENTENG,
+    SELESAI
+}

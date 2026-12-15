@@ -1,0 +1,13 @@
+<nusa>
+// Program Perdana Bahasa Nusa v0.1
+tetap nama_sistem = "Gerbang Utama Nusa"
+ubah percobaan = 1
+
+cetak "Sistem aktif: " + nama_sistem
+
+@benteng(mode: #ACAK_OPCODE) {
+    entropi :: bangkit_acak(256)
+    sandi ~> kunci_utama ~> gabung(entropi)
+    !~ entropi
+}
+</nusa>

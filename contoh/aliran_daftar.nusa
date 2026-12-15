@@ -1,0 +1,27 @@
+<nusa>
+// Uji Tipe Data Daftar & Operator Aliran Data (=>) Nusa v0.4
+
+fungsi kali_bonus(daftar_nilai, bonus) {
+    balas daftar_nilai => petakan("+", bonus)
+}
+
+ubah skor = [65, 82, 95, 70, 88]
+skor[0] = 72
+tambah(skor, 91)
+
+cetak "Daftar Skor Awal : " + skor
+cetak "Total Peserta    : " + panjang(skor)
+
+// 1. Pipa aliran data berantai (=>)
+tetap hasil_akhir = skor => saring(">=", 80) => kali_bonus(2) => urutkan()
+cetak "Skor Lulus (+2)  : " + hasil_akhir
+cetak "Peserta Lulus    : " + panjang(hasil_akhir)
+
+// 2. Mengalirkan teks langsung ke fungsi sandi dan cetak
+"gerbang-nusa-v0.4" => sandi_sha256() => cetak
+
+// 3. Menggabungkan daftar menjadi teks
+tetap modul = ["OS", "Cyber", "API", "AliranData"]
+tetap ringkasan = modul => balikkan() => gabung_teks(" -> ")
+cetak "Urutan Modul     : " + ringkasan
+</nusa>

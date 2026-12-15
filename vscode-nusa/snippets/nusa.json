@@ -1,0 +1,87 @@
+{
+  "Struktur Dasar Program Nusa": {
+    "prefix": "nusa",
+    "body": [
+      "<nusa>",
+      "\t$0",
+      "</nusa>"
+    ],
+    "description": "Membuat kerangka tag pembuka dan penutup program NusaLang"
+  },
+  "Deklarasi Fungsi": {
+    "prefix": "fungsi",
+    "body": [
+      "fungsi ${1:nama_fungsi}(${2:parameter}) {",
+      "\t${3:// isi fungsi}",
+      "\tbalas ${4:hasil}",
+      "}"
+    ],
+    "description": "Membuat fungsi baru di NusaLang"
+  },
+  "Percabangan Jika - Lainnya": {
+    "prefix": "jika",
+    "body": [
+      "jika (${1:kondisi}) {",
+      "\t${2:// jika benar}",
+      "} lainnya {",
+      "\t${3:// jika salah}",
+      "}"
+    ],
+    "description": "Blok percabangan jika / lainnya"
+  },
+  "Perulangan Ulang Kondisi": {
+    "prefix": "ulang",
+    "body": [
+      "ulang (${1:kondisi}) {",
+      "\t$0",
+      "}"
+    ],
+    "description": "Perulangan berbasis kondisi"
+  },
+  "Penanganan Error Coba - Tangkap": {
+    "prefix": "coba",
+    "body": [
+      "coba {",
+      "\t${1:// kode yang berpotensi galat}",
+      "} tangkap (${2:galat}) {",
+      "\tcetak \"Terjadi kesalahan: \" + ${2:galat}",
+      "}"
+    ],
+    "description": "Blok penanganan pengecualian coba / tangkap"
+  },
+  "Blok Keamanan @benteng": {
+    "prefix": "benteng",
+    "body": [
+      "@benteng(mode: ${1:ketat}) {",
+      "\t${2:token} := \"${3:nilai_rahasia}\"",
+      "\t${4:sandi} ~> enkripsi(${2:token})",
+      "\t!~ ${2:token}",
+      "}"
+    ],
+    "description": "Membuat blok keamanan memori @benteng"
+  },
+  "Struktur Data Kamus (Dictionary)": {
+    "prefix": "kamus",
+    "body": [
+      "ubah ${1:data} = {",
+      "\t\"${2:kunci}\": \"${3:nilai}\"",
+      "}"
+    ],
+    "description": "Membuat objek Kamus (key-value) baru"
+  },
+  "Konversi JSON": {
+    "prefix": "json",
+    "body": [
+      "tetap ${1:teks_json} = jadi_json(${2:kamus})",
+      "tetap ${3:objek} = urai_json(${1:teks_json})"
+    ],
+    "description": "Serialisasi dan parsing JSON"
+  },
+  "Operator Alir Data": {
+    "prefix": "alir",
+    "body": [
+      "${1:data_awal} => ${2:fungsi_proses} => cetak"
+    ],
+    "description": "Pipeline alir data menggunakan operator =>"
+  }
+}

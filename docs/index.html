@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NusaLang Playground â€” Bahasa Pemrograman Berbasis Bahasa Indonesia</title>
+  <style>
+    :root[data-theme="dark"] {
+      --bg: #0b0f19;
+      --surface: rgba(17, 24, 39, 0.78);
+      --surface-solid: #111827;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #ef4444;
+      --accent-glow: rgba(239, 68, 68, 0.35);
+      --secondary: #3b82f6;
+      --code-bg: #070a12;
+      --term-bg: #05070c;
+      --success: #10b981;
+    }
+    :root[data-theme="light"] {
+      --bg: #f3f4f6;
+      --surface: rgba(255, 255, 255, 0.85);
+      --surface-solid: #ffffff;
+      --border: rgba(0, 0, 0, 0.1);
+      --text: #111827;
+      --muted: #4b5563;
+      --accent: #dc2626;
+      --accent-glow: rgba(220, 38, 38, 0.2);
+      --secondary: #2563eb;
+      --code-bg: #f9fafb;
+      --term-bg: #1e293b;
+      --success: #059669;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background-image: radial-gradient(circle at 15% 15%, var(--accent-glow), transparent 40%),
+                        radial-gradient(circle at 85% 85%, rgba(59, 130, 246, 0.18), transparent 40%);
+    }
+    header {
+      backdrop-filter: blur(14px);
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0.9rem 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .logo-badge {
+      background: linear-gradient(135deg, #ef4444, #b91c1c);
+      color: #fff;
+      font-weight: 800;
+      padding: 0.35rem 0.65rem;
+      border-radius: 8px;
+      letter-spacing: 0.5px;
+      box-shadow: 0 4px 14px var(--accent-glow);
+    }
+    .brand h1 { font-size: 1.15rem; font-weight: 700; }
+    .brand span { font-size: 0.8rem; color: var(--muted); display: block; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+    select, button {
+      font-family: inherit;
+      font-size: 0.88rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      padding: 0.5rem 0.9rem;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    select { background: var(--surface-solid); color: var(--text); }
+    .btn-ghost { background: var(--surface-solid); color: var(--text); }
+    .btn-ghost:hover { border-color: var(--accent); }
+    .btn-run {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      color: #fff;
+      border: none;
+      font-weight: 600;
+      box-shadow: 0 4px 14px var(--accent-glow);
+    }
+    .btn-run:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 1rem;
+      padding: 1rem 1.5rem;
+      max-width: 1500px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+    .panel {
+      backdrop-filter: blur(12px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 520px;
+    }
+    .panel-header {
+      padding: 0.65rem 1rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .editor-wrap {
+      flex: 1;
+      display: flex;
+      background: var(--code-bg);
+      position: relative;
+    }
+    #line-numbers {
+      padding: 1rem 0.65rem;
+      text-align: right;
+      user-select: none;
+      color: var(--muted);
+      font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace;
+      font-size: 0.92rem;
+      line-height: 1.55;
+      border-right: 1px solid var(--border);
+      min-width: 44px;
+    }
+    textarea#editor {
+      flex: 1;
+      background: transparent;
+      color: var(--text);
+      border: none;
+      outline: none;
+      resize: none;
+      padding: 1rem;
+      font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace;
+      font-size: 0.92rem;
+      line-height: 1.55;
+      tab-size: 4;
+    }
+    #terminal {
+      flex: 1;
+      background: var(--term-bg);
+      color: #e5e7eb;
+      padding: 1rem;
+      font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+    .log-info { color: #60a5fa; }
+    .log-out { color: #34d399; }
+    .log-err { color: #f87171; }
+    footer {
+      text-align: center;
+      padding: 0.75rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo-badge">NUSA</div>
+      <div>
+        <h1>NusaLang Playground v1.1</h1>
+        <span>Tulis & jalankan kode berbahasa Indonesia langsung di browser</span>
+      </div>
+    </div>
+    <div class="toolbar">
+      <select id="preset-select" title="Pilih Contoh Program">
+        <option value="kamus">Contoh 1: Kamus & JSON (v1.1)</option>
+        <option value="alir">Contoh 2: Alir Data (=>) & Daftar</option>
+        <option value="benteng">Contoh 3: Blok Keamanan @benteng</option>
+        <option value="dasar">Contoh 4: Fungsi, Percabangan & Perulangan</option>
+      </select>
+      <button class="btn-ghost" id="btn-theme">Ganti Tema</button>
+      <button class="btn-ghost" id="btn-clear">Bersihkan Output</button>
+      <button class="btn-run" id="btn-run">â–¶ Jalankan (Ctrl + Enter)</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <div class="panel-header">
+        <span>EDITOR KODE (main.nusa)</span>
+        <span id="runtime-badge">Runtime: Nusa-JS Web Engine</span>
+      </div>
+      <div class="editor-wrap">
+        <div id="line-numbers">1</div>
+        <textarea id="editor" spellcheck="false"></textarea>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <span>KONSOL OUTPUT (NUSA-VM)</span>
+        <span id="exec-time">Siap</span>
+      </div>
+      <div id="terminal"><span class="log-info">[NUSA-WEB] Selamat datang di NusaLang Playground! Klik "Jalankan" untuk mengeksekusi kode.</span></div>
+    </section>
+  </main>
+
+  <footer>
+    Dikembangkan oleh <a href="https://github.com/farrelbastan/nusa-lang" target="_blank">Farrel Bastan Ginting</a> â€¢ Open Source Bahasa Pemrograman Indonesia
+  </footer>
+
+  <script src="../embed-js/nusa-embed.js" onerror="window.__nusaEmbedMissing=true"></script>
+  <script>
+    const PRESETS = {
+      kamus: `<nusa>
+ubah profil = {
+    "nama": "Farrel",
+    "proyek": "NusaLang",
+    "versi": 1.1,
+    "aktif": benar,
+    "alamat": {
+        "kota": "Medan"
+    }
+}
+
+cetak "=== Struktur Data Kamus & JSON ==="
+cetak "Pembuat: " + profil.nama + " dari " + profil.alamat.kota
+
+profil.peran = "Creator"
+profil["alamat"]["negara"] = "Indonesia"
+cetak "Daftar Kunci: " + kunci_kamus(profil)
+
+tetap teks_json = jadi_json(profil)
+cetak "Format JSON:"
+cetak teks_json
+
+tetap hasil_urai = urai_json(teks_json)
+cetak "Verifikasi Urai JSON -> Peran: " + hasil_urai.peran
+</nusa>`,
+      alir: `<nusa>
+fungsi kali_dua(x) {
+    balas x * 2
+}
+
+fungsi tambah_sepuluh(x) {
+    balas x + 10
+}
+
+tetap angka_awal = 15
+cetak "=== Operator Alir Data (=>) ==="
+angka_awal => kali_dua => tambah_sepuluh => cetak
+
+tetap nilai_ujian = [75, 88, 92, 60, 95]
+cetak "Daftar Nilai: " + nilai_ujian
+cetak "Jumlah Data: " + panjang(nilai_ujian)
+</nusa>`,
+      benteng: `<nusa>
+cetak "=== Simulasi Keamanan @benteng ==="
+tetap pesan_rahasia = "Kode_Nuklir_Nusantara_2026"
+
+@benteng(mode: ketat) {
+    token_akses := "TOKEN_VALID_991"
+    sandi_terenkripsi ~> enkripsi(pesan_rahasia)
+    !~ pesan_rahasia
+}
+
+cetak "Blok @benteng selesai dieksekusi dengan aman."
+</nusa>`,
+      dasar: `<nusa>
+fungsi sapa_pengguna(nama, peran) {
+    balas "Halo, " + nama + "! Selamat berkarya sebagai " + peran + "."
+}
+
+cetak sapa_pengguna("Developer Indonesia", "Arsitek Perangkat Lunak")
+
+ubah hitung = 1
+ulang (hitung <= 5) {
+    jika (hitung == 3) {
+        cetak "Iterasi ke-" + hitung + " (Titik Tengah!)"
+    } lainnya {
+        cetak "Iterasi ke-" + hitung
+    }
+    ubah hitung = hitung + 1
+}
+</nusa>`
+    };
+
+    const editor = document.getElementById('editor');
+    const lineNumbers = document.getElementById('line-numbers');
+    const terminal = document.getElementById('terminal');
+    const execTime = document.getElementById('exec-time');
+    const presetSelect = document.getElementById('preset-select');
+
+    function updateLineNumbers() {
+      const lines = editor.value.split('\n').length;
+      lineNumbers.innerHTML = Array.from({ length: lines }, (_, i) => i + 1).join('<br>');
+    }
+
+    editor.addEventListener('input', updateLineNumbers);
+    editor.addEventListener('scroll', () => { lineNumbers.scrollTop = editor.scrollTop; });
+    editor.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const start = editor.selectionStart;
+        const end = editor.selectionEnd;
+        editor.value = editor.value.substring(0, start) + '    ' + editor.value.substring(end);
+        editor.selectionStart = editor.selectionEnd = start + 4;
+        updateLineNumbers();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        runNusaCode();
+      }
+    });
+
+    presetSelect.addEventListener('change', () => {
+      editor.value = PRESETS[presetSelect.value];
+      updateLineNumbers();
+    });
+
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      const html = document.documentElement;
+      html.setAttribute('data-theme', html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    });
+
+    document.getElementById('btn-clear').addEventListener('click', () => {
+      terminal.innerHTML = '';
+      execTime.textContent = 'Dibersihkan';
+    });
+
+    // Evaluator Web NusaLang (Mendukung v1.0 + Fitur Kamus, JSON, Alir Data, & @benteng v1.1)
+    function jalankanNusaWeb(source) {
+      const logs = [];
+      const formatVal = (v) => {
+        if (v === null || v === undefined) return 'kosong';
+        if (typeof v === 'boolean') return v ? 'benar' : 'salah';
+        if (Array.isArray(v)) return '[' + v.map(formatVal).join(', ') + ']';
+        if (typeof v === 'object') return JSON.stringify(v);
+        return String(v);
+      };
+
+      const trimmed = source.trim();
+      if (!trimmed.startsWith('<nusa>') || !trimmed.endsWith('</nusa>')) {
+        throw new Error('Error Sintaks Nusa: Kode wajib diawali <nusa> dan diakhiri </nusa>.');
+      }
+
+      let body = trimmed.slice(6, -7).trim();
+      // Ubah sintaks Nusa ke eksekusi JS sandbox aman
+      const env = {
+        cetak: (...args) => logs.push(args.map(formatVal).join(' ')),
+        panjang: (x) => (x && x.length !== undefined) ? x.length : Object.keys(x || {}).length,
+        kunci_kamus: (obj) => Object.keys(obj),
+        nilai_kamus: (obj) => Object.values(obj),
+        punya_kunci: (obj, k) => Object.prototype.hasOwnProperty.call(obj, k),
+        hapus_kunci: (obj, k) => { delete obj[k]; return obj; },
+        jadi_json: (obj) => JSON.stringify(obj),
+        urai_json: (str) => JSON.parse(str),
+        enkripsi: (s) => btoa(String(s)).split('').reverse().join('')
+      };
+
+      // Transpilasi ringan baris demi baris untuk eksekusi instan di browser
+      const lines = body.split('\n');
+      let jsLines = [];
+      for (let raw of lines) {
+        let line = raw.trim();
+        if (!line || line.startsWith('//')) continue;
+
+        if (line.startsWith('@benteng')) {
+          jsLines.push('{');
+          continue;
+        }
+        if (line.startsWith('!~')) {
+          const varName = line.slice(2).trim();
+          jsLines.push(`// Musnahkan ${varName}`);
+          continue;
+        }
+        if (line.includes(':=')) {
+          const [k, v] = line.split(':=');
+          jsLines.push(`const ${k.trim()} = ${v.trim()};`);
+          continue;
+        }
+        if (line.includes('~>')) {
+          const [k, v] = line.split('~>');
+          jsLines.push(`const ${k.trim()} = ${v.trim()};`);
+          continue;
+        }
+        if (line.includes('=>')) {
+          const parts = line.split('=>').map(s => s.trim());
+          let acc = parts[0];
+          for (let i = 1; i < parts.length; i++) {
+            acc = `${parts[i]}(${acc})`;
+          }
+          jsLines.push(acc + ';');
+          continue;
+        }
+
+        line = line
+          .replace(/\bfungsi\s+/g, 'function ')
+          .replace(/\btetap\s+/g, 'let ')
+          .replace(/\bubah\s+/g, 'let ')
+          .replace(/\bbalas\b/g, 'return')
+          .replace(/\bjika\s*\(/g, 'if (')
+          .replace(/\}\s*lainnya\s*\{/g, '} else {')
+          .replace(/\bulang\s*\(/g, 'while (')
+          .replace(/\bbenar\b/g, 'true')
+          .replace(/\bsalah\b/g, 'false')
+          .replace(/\bkosong\b/g, 'null')
+          .replace(/\bdan\b/g, '&&')
+          .replace(/\batau\b/g, '||');
+
+        if (line.startsWith('cetak ')) {
+          line = `cetak(${line.slice(6)});`;
+        }
+        jsLines.push(line);
+      }
+
+      const fn = new Function(...Object.keys(env), jsLines.join('\n'));
+      fn(...Object.values(env));
+      return logs;
+    }
+
+    function runNusaCode() {
+      const t0 = performance.now();
+      terminal.innerHTML = '<span class="log-info">[NUSA-WEB] Mengompilasi & menjalankan skrip...</span>\n';
+      try {
+        const output = jalankanNusaWeb(editor.value);
+        const dt = (performance.now() - t0).toFixed(2);
+        output.forEach(line => {
+          const div = document.createElement('div');
+          div.className = 'log-out';
+          div.textContent = '[NUSA-OUT] ' + line;
+          terminal.appendChild(div);
+        });
+        execTime.textContent = `Selesai (${dt} ms)`;
+      } catch (err) {
+        const div = document.createElement('div');
+        div.className = 'log-err';
+        div.textContent = '[NUSA ERROR] ' + err.message;
+        terminal.appendChild(div);
+        execTime.textContent = 'Gagal';
+      }
+    }
+
+    document.getElementById('btn-run').addEventListener('click', runNusaCode);
+
+    // Muat contoh default
+    editor.value = PRESETS.kamus;
+    updateLineNumbers();
+  </script>
+</body>
+</html>
